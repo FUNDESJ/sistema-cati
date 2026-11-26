@@ -6,8 +6,11 @@ import {
   updateWorkshopDetails,
   deleteWorkshop,
   refreshAdminWorkshops,
+  refreshAdminActivities,
+  createActivity,
+  updateActivity,
+  deleteActivity,
 } from '../../services/classService';
-import { getActivitiesByGroup } from '../../data/activities';
 import { subscribe, getState } from '../../store';
 import { ApiError } from '../../services/api';
 import { Table } from '../../components/ui/Table';
@@ -30,10 +33,10 @@ interface WorkshopFormData {
   professor: string;
 }
 
-const GROUP_ACTIVITIES: Record<1 | 2, Activity[]> = {
-  1: getActivitiesByGroup(1),
-  2: getActivitiesByGroup(2),
-};
+interface ActivityFormData {
+  name: string;
+  groupId: 1 | 2;
+}
 
 export function ClassesPage() {
   useSyncExternalStore(subscribe, getState);
@@ -47,20 +50,29 @@ export function ClassesPage() {
   const [confirmDelete, setConfirmDelete] = useState<Workshop | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [formData, setFormData] = useState<WorkshopFormData>({
-    activityId: '',
-    activityName: '',
+  const [activitiesLoading, setActivitiesLoading] = useState(true);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [activityModalOpen, setActivityModalOpen] = useState(false);
+  const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+  const [confirmDeleteActivity, setConfirmDeleteActivity] = useState<Activity | null>(null);
+  const [activityFormData, setActivityFormData] = useState<ActivityFormData>({
+    name: '',
     groupId: 1,
-    days: 'Segundas e Quartas',
-    startTime: '08:00',
-    vacancies: 25,
-    professor: '',
   });
 
   useEffect(() => {
-    refreshAdminWorkshops()
-      .catch(() => undefined)
-      .finally(() => setLoading(false));
+    Promise.all([
+      refreshAdminWorkshops().catch(() => undefined),
+      refreshAdminActivities().catch(() => undefined),
+    ]).finally(() => {
+      setLoading(false);
+      setActivitiesLoading(false);
+    });
+  }, []);
+
+  // Recarregar atividades quando a lista de workshops mudar (para manter sincronizado)
+  useEffect(() => {
+    refreshAdminActivities().then(setActivities).catch(() => undefined);
   }, []);
 
   const workshops = listWorkshops();
@@ -84,10 +96,11 @@ export function ClassesPage() {
   });
 
   const activitiesForGroup = groupFilter === 'all'
-    ? [...GROUP_ACTIVITIES[1], ...GROUP_ACTIVITIES[2]]
-    : GROUP_ACTIVITIES[groupFilter];
+    ? activities
+    : activities.filter((a) => a.groupId === groupFilter);
 
-  const handleOpenCreate = () => {
+  // --- Workshop handlers ---
+  const handleOpenCreateWorkshop = () => {
     setEditingWorkshop(null);
     setFormData({
       activityId: '',
@@ -101,7 +114,7 @@ export function ClassesPage() {
     setModalOpen(true);
   };
 
-  const handleEdit = (workshop: Workshop) => {
+  const handleEditWorkshop = (workshop: Workshop) => {
     setEditingWorkshop(workshop);
     setFormData({
       activityId: workshop.activityId,
@@ -115,7 +128,17 @@ export function ClassesPage() {
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const [formData, setFormData] = useState<WorkshopFormData>({
+    activityId: '',
+    activityName: '',
+    groupId: 1,
+    days: 'Segundas e Quartas',
+    startTime: '08:00',
+    vacancies: 25,
+    professor: '',
+  });
+
+  const handleSubmitWorkshop = async (e: React.FormEvent) => {
     e.preventDefault();
     setMutationError(null);
     try {
@@ -138,8 +161,8 @@ export function ClassesPage() {
     }
   };
 
-  const handleDelete = (workshop: Workshop) => setConfirmDelete(workshop);
-  const executeDelete = async () => {
+  const handleDeleteWorkshop = (workshop: Workshop) => setConfirmDelete(workshop);
+  const executeDeleteWorkshop = async () => {
     if (!confirmDelete) return;
     setMutationError(null);
     try {
@@ -148,6 +171,53 @@ export function ClassesPage() {
     } catch (error) {
       setMutationError(mutationErrorMessage(error));
       setConfirmDelete(null);
+    }
+  };
+
+  // --- Activity handlers ---
+  const handleOpenCreateActivity = () => {
+    setEditingActivity(null);
+    setActivityFormData({ name: '', groupId: 1 });
+    setActivityModalOpen(true);
+  };
+
+  const handleEditActivity = (activity: Activity) => {
+    setEditingActivity(activity);
+    setActivityFormData({ name: activity.name, groupId: activity.groupId as 1 | 2 });
+    setActivityModalOpen(true);
+  };
+
+  const handleSubmitActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMutationError(null);
+    try {
+      if (editingActivity) {
+        await updateActivity(editingActivity.id, { name: activityFormData.name });
+      } else {
+        await createActivity(activityFormData);
+      }
+      setActivityModalOpen(false);
+      setEditingActivity(null);
+      // Recarregar atividades
+      const fresh = await refreshAdminActivities();
+      setActivities(fresh);
+    } catch (error) {
+      setMutationError(mutationErrorMessage(error));
+    }
+  };
+
+  const handleDeleteActivity = (activity: Activity) => setConfirmDeleteActivity(activity);
+  const executeDeleteActivity = async () => {
+    if (!confirmDeleteActivity) return;
+    setMutationError(null);
+    try {
+      await deleteActivity(confirmDeleteActivity.id);
+      setConfirmDeleteActivity(null);
+      const fresh = await refreshAdminActivities();
+      setActivities(fresh);
+    } catch (error) {
+      setMutationError(mutationErrorMessage(error));
+      setConfirmDeleteActivity(null);
     }
   };
 
@@ -167,7 +237,7 @@ export function ClassesPage() {
           <button
             type="button"
             className="w-10 h-10 flex items-center justify-center rounded-md text-[#1f4d6b] hover:bg-[#eaf2f7] transition-colors"
-            onClick={() => handleEdit(w)}
+            onClick={() => handleEditWorkshop(w)}
             aria-label={`Editar ${w.activityName}`}
           >
             <Edit className="h-4 w-4" aria-hidden="true" />
@@ -175,7 +245,7 @@ export function ClassesPage() {
           <button
             type="button"
             className="w-10 h-10 flex items-center justify-center rounded-md text-[#a61b1b] hover:bg-[#fbeaea] transition-colors"
-            onClick={() => handleDelete(w)}
+            onClick={() => handleDeleteWorkshop(w)}
             aria-label={`Excluir ${w.activityName}`}
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -189,13 +259,76 @@ export function ClassesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#1a1a1a] tracking-tight">Gerenciar Turmas</h1>
-          <p className="mt-1 text-sm text-[#595959]">Cadastre e edite turmas, horários, vagas e professores</p>
+          <h1 className="text-2xl font-bold text-[#1a1a1a] tracking-tight">Gerenciar Turmas e Atividades</h1>
+          <p className="mt-1 text-sm text-[#595959]">Cadastre turmas, horários, vagas, professores e gerencie as atividades</p>
         </div>
-        <Button onClick={handleOpenCreate} leftIcon={<Plus className="h-4 w-4" />}>Nova Turma</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={handleOpenCreateWorkshop} leftIcon={<Plus className="h-4 w-4" />}>Nova Turma</Button>
+          <Button onClick={handleOpenCreateActivity} leftIcon={<Plus className="h-4 w-4" />} variant="secondary">Nova Atividade</Button>
+        </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4 bg-[#fafafa] border border-[#d8d8d8] rounded-lg p-4">
+      {/* Seção de Atividades */}
+      <section className="bg-white border border-[#d8d8d8] rounded-lg p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+          <h2 className="text-lg font-semibold text-[#1a1a1a]">Atividades Cadastradas</h2>
+          <div className="flex flex-wrap gap-2">
+            <Select
+              label="Filtrar por grupo"
+              value={groupFilter}
+              onChange={(e) => setGroupFilter(e.target.value as any)}
+              options={[{ value: 'all', label: 'Todos' }, { value: '1', label: 'Grupo 1 — Físicas' }, { value: '2', label: 'Grupo 2 — Socioeducativas' }]}
+              className="w-auto"
+            />
+          </div>
+        </div>
+
+        {activitiesLoading ? (
+          <div className="flex items-center justify-center gap-3 py-8" role="status">
+            <LoadingSpinner />
+            <p className="text-sm text-[#595959]">Carregando atividades…</p>
+          </div>
+        ) : activitiesForGroup.length === 0 ? (
+          <p className="text-center text-[#595959] py-8">Nenhuma atividade cadastrada para este grupo.</p>
+        ) : (
+          <div className="space-y-2">
+            {activitiesForGroup.map((activity) => (
+              <div key={activity.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 bg-[#fafafa] border border-[#d8d8d8] rounded-lg">
+                <div className="flex items-center gap-4 min-w-0 flex-1">
+                  <span className="text-sm font-semibold uppercase tracking-widest text-[#006F44]">
+                    {activity.groupId === 1 ? 'G1' : 'G2'}
+                  </span>
+                  <div>
+                    <p className="font-semibold text-[#1a1a1a] truncate max-w-xs sm:max-w-md">{activity.name}</p>
+                    <p className="text-xs text-[#595959] font-mono">{activity.id}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="w-10 h-10 flex items-center justify-center rounded-md text-[#1f4d6b] hover:bg-[#eaf2f7] transition-colors"
+                    onClick={() => handleEditActivity(activity)}
+                    aria-label={`Editar ${activity.name}`}
+                  >
+                    <Edit className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="w-10 h-10 flex items-center justify-center rounded-md text-[#a61b1b] hover:bg-[#fbeaea] transition-colors"
+                    onClick={() => handleDeleteActivity(activity)}
+                    aria-label={`Excluir ${activity.name}`}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Seção de Turmas */}
+      <div className="flex flex-col sm:flex-row sm:items-end gap-4 bg-[#fafafa] border border-[#d8d8d8] rounded-lg p-4">
         <Input
           label="Buscar"
           placeholder="Atividade ou professor"
@@ -215,7 +348,7 @@ export function ClassesPage() {
           value={activityFilter}
           onChange={(e) => setActivityFilter(e.target.value)}
           options={[{ value: '', label: 'Todas' }, ...activitiesForGroup.map((a) => ({ value: a.id, label: a.name }))]}
-          disabled={groupFilter === 'all'}
+          disabled={groupFilter === 'all' || activitiesLoading}
           className="sm:max-w-xs"
         />
         <Select
@@ -225,7 +358,7 @@ export function ClassesPage() {
           options={[{ value: 'all', label: 'Todos' }, { value: 'ativa', label: 'Ativa' }, { value: 'inativa', label: 'Inativa' }]}
           className="sm:max-w-xs"
         />
-        <p className="text-sm text-[#595959]">
+        <p className="text-sm text-[#595959] self-end">
           Mostrando <strong>{filtered.length}</strong> de <strong>{workshops.length}</strong> turmas
         </p>
       </div>
@@ -248,8 +381,9 @@ export function ClassesPage() {
         )}
       </div>
 
+      {/* Modal Workshop */}
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingWorkshop ? 'Editar Turma' : 'Nova Turma'} size="lg">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmitWorkshop} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <Select
               label="Grupo"
@@ -265,7 +399,7 @@ export function ClassesPage() {
                 setFormData({ ...formData, activityId: e.target.value, activityName: activity?.name || '' });
               }}
               options={[{ value: '', label: 'Selecione' }, ...activitiesForGroup.map((a) => ({ value: a.id, label: a.name }))]}
-              disabled={!formData.groupId}
+              disabled={!formData.groupId || activitiesLoading}
             />
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
@@ -283,12 +417,52 @@ export function ClassesPage() {
         </form>
       </Modal>
 
+      {/* Modal Activity */}
+      <Modal isOpen={activityModalOpen} onClose={() => setActivityModalOpen(false)} title={editingActivity ? 'Editar Atividade' : 'Nova Atividade'} size="md">
+        <form onSubmit={handleSubmitActivity} className="space-y-4">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Input
+              label="Nome da atividade"
+              value={activityFormData.name}
+              onChange={(e) => setActivityFormData({ ...activityFormData, name: e.target.value })}
+              placeholder="Ex: Pilates, Yoga, Dança..."
+              maxLength={100}
+            />
+            <Select
+              label="Grupo"
+              value={activityFormData.groupId}
+              onChange={(e) => setActivityFormData({ ...activityFormData, groupId: Number(e.target.value) as 1 | 2 })}
+              options={[{ value: '1', label: 'Grupo 1 — Físicas' }, { value: '2', label: 'Grupo 2 — Socioeducativas' }]}
+            />
+          </div>
+          <p className="text-xs text-[#595959]">
+            {editingActivity
+              ? 'Alterar o nome atualiza todas as turmas vinculadas. O grupo não pode ser alterado para preservar a integridade das turmas existentes.'
+              : 'O ID da atividade será gerado automaticamente a partir do nome (slug).'}
+          </p>
+          <div className="flex justify-end gap-3 pt-4 border-t border-[#e5e5e5]">
+            <Button type="button" variant="secondary" onClick={() => setActivityModalOpen(false)}>Cancelar</Button>
+            <Button type="submit">{editingActivity ? 'Salvar' : 'Criar'}</Button>
+          </div>
+        </form>
+      </Modal>
+
       <ConfirmDialog
         isOpen={!!confirmDelete}
         onClose={() => setConfirmDelete(null)}
-        onConfirm={executeDelete}
+        onConfirm={executeDeleteWorkshop}
         title="Excluir turma"
         message={`Tem certeza que deseja excluir a turma "${confirmDelete?.activityName}"? Esta ação não pode ser desfeita.`}
+        confirmText="Excluir"
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        isOpen={!!confirmDeleteActivity}
+        onClose={() => setConfirmDeleteActivity(null)}
+        onConfirm={executeDeleteActivity}
+        title="Excluir atividade"
+        message={`Tem certeza que deseja excluir a atividade "${confirmDeleteActivity?.name}"? Esta ação só é permitida se não houver turmas vinculadas.`}
         confirmText="Excluir"
         variant="danger"
       />

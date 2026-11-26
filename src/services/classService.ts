@@ -1,4 +1,4 @@
-import type { Workshop } from '../types';
+import type { Workshop, Activity } from '../types';
 import {
   getState,
   subscribe,
@@ -17,6 +17,15 @@ export interface CreateWorkshopInput {
   startTime: string;
   vacancies: number;
   professor: string;
+}
+
+export interface CreateActivityInput {
+  name: string;
+  groupId: 1 | 2;
+}
+
+export interface UpdateActivityInput {
+  name?: string;
 }
 
 // ---------- Leituras síncronas (cache do store) ----------
@@ -106,4 +115,30 @@ export async function updateWorkshopStatus(
 export async function deleteWorkshop(id: string): Promise<void> {
   await apiDelete(`/admin/workshops/${id}`, true);
   removeWorkshop(id);
+}
+
+// ---------- Atividades ----------
+
+/** Lista atividades do backend (admin). */
+export async function refreshAdminActivities(groupId?: 1 | 2): Promise<Activity[]> {
+  const url = groupId ? `/admin/activities?groupId=${groupId}` : '/admin/activities';
+  return apiGet<Activity[]>(url, true);
+}
+
+/** Cria uma nova atividade no backend. */
+export async function createActivity(input: CreateActivityInput): Promise<Activity> {
+  return apiPost<Activity>('/admin/activities', input, true);
+}
+
+/** Atualiza o nome de uma atividade no backend. */
+export async function updateActivity(
+  id: string,
+  input: UpdateActivityInput,
+): Promise<Activity> {
+  return apiPatch<Activity>(`/admin/activities/${id}`, input, true);
+}
+
+/** Exclui uma atividade (se não houver turmas vinculadas). */
+export async function deleteActivity(id: string): Promise<void> {
+  await apiDelete(`/admin/activities/${id}`, true);
 }
