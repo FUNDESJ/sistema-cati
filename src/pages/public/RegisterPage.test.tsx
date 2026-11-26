@@ -6,7 +6,8 @@ import { RegisterPage } from './RegisterPage';
 import { ConfirmationPage } from './ConfirmationPage';
 import { makeCpf } from '../../data/registrations.mock';
 import { INITIAL_WORKSHOPS } from '../../data/workshops';
-import { setWorkshops } from '../../store';
+import { ACTIVITIES } from '../../data/activities';
+import { setWorkshops, setActivities } from '../../store';
 import type { Registration } from '../../types';
 
 // Comprovante como o servidor devolve: CPF e celular mascarados (LGPD).
@@ -34,8 +35,25 @@ vi.mock('../../services/registrationService', () => ({
   })),
 }));
 
+// Mock da API pública de atividades
+vi.mock('../../services/api', () => ({
+  apiGet: vi.fn(async (url: string) => {
+    if (url === '/activities') {
+      return ACTIVITIES;
+    }
+    if (url === '/workshops') {
+      return INITIAL_WORKSHOPS;
+    }
+    return [];
+  }),
+  apiPost: vi.fn(),
+  apiPatch: vi.fn(),
+  apiDelete: vi.fn(),
+}));
+
 beforeEach(() => {
   setWorkshops([...INITIAL_WORKSHOPS]);
+  setActivities(ACTIVITIES);
 });
 
 function renderRegisterPage() {

@@ -10,12 +10,12 @@ import { Button } from '../../components/ui/Button';
 import { ageAtReferenceDate, REFERENCE_DATE } from '../../domain/age';
 import { isValidPhone, formatPhone } from '../../domain/phone';
 import { SAO_JOSE_NEIGHBORHOODS } from '../../data/neighborhoods';
-import { getActivitiesByGroup } from '../../data/activities';
 import { workshopLabel } from '../../data/workshops';
 import {
-  listWorkshopsByGroup,
   listWorkshopsByActivity,
   refreshPublicWorkshops,
+  refreshPublicActivities,
+  listActivitiesByGroup,
 } from '../../services/classService';
 import { getState } from '../../store';
 import { createRegistration } from '../../services/registrationService';
@@ -68,7 +68,7 @@ function GroupSelector({
   activityError,
   loading = false,
 }: GroupSelectorProps) {
-  const activities = getActivitiesByGroup(groupId);
+  const activities = listActivitiesByGroup(groupId);
   const availableWorkshops = activityId ? listWorkshopsByActivity(activityId) : [];
 
   const activitySelectId = `group${groupId}-activity`;
@@ -92,14 +92,22 @@ function GroupSelector({
         <Select
           id={activitySelectId}
           label=""
-          placeholder="Selecione uma atividade"
+          placeholder={loading && activities.length === 0
+            ? 'Carregando atividades…'
+            : activities.length === 0
+              ? 'Nenhuma atividade cadastrada para este grupo'
+              : 'Selecione uma atividade'}
           options={activities.map((a) => ({ value: a.id, label: a.name }))}
           value={activityId ?? ''}
           onChange={(e) => onActivityChange(e.target.value || null)}
           error={activityError}
+          disabled={loading && activities.length === 0}
           className="text-base py-3"
           aria-labelledby={`group${groupId}-title ${activitySelectId}-step`}
         />
+        {loading && activities.length === 0 && (
+          <p className="mt-1.5 text-sm text-[#595959]" role="status">Carregando atividades…</p>
+        )}
       </div>
 
       <div>
@@ -152,22 +160,25 @@ export function RegisterPage() {
   const [isPriority, setIsPriority] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serviceError, setServiceError] = useState<string | null>(null);
-  const [workshopsLoading, setWorkshopsLoading] = useState(listWorkshopsByGroup(1).length === 0);
+  const [dataLoading, setDataLoading] = useState(true);
 
   // Scroll to top when component mounts (e.g., when navigating from home page)
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, []);
 
-  // Carrega as turmas ativas da API quando o cache está vazio
+  // Carrega atividades e turmas da API quando o cache está vazio
   useEffect(() => {
-    if (getState().workshops.length > 0) {
-      setWorkshopsLoading(false);
-      return;
-    }
-    refreshPublicWorkshops()
+    let mounted = true;
+    Promise.all([
+      getState().activities.length > 0 ? Promise.resolve() : refreshPublicActivities(),
+      getState().workshops.length > 0 ? Promise.resolve() : refreshPublicWorkshops(),
+    ])
       .catch(() => undefined)
-      .finally(() => setWorkshopsLoading(false));
+      .finally(() => {
+        if (mounted) setDataLoading(false);
+      });
+    return () => { mounted = false; };
   }, []);
 
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<RegistrationForm>({
@@ -350,7 +361,7 @@ export function RegisterPage() {
               onActivityChange={(id) => handleActivityChange(1, id)}
               onWorkshopChange={(id) => handleWorkshopChange(1, id)}
               groupsError={groupsError}
-              loading={workshopsLoading}
+              loading={dataLoading}
             />
 
             <GroupSelector
@@ -360,7 +371,7 @@ export function RegisterPage() {
               onActivityChange={(id) => handleActivityChange(2, id)}
               onWorkshopChange={(id) => handleWorkshopChange(2, id)}
               groupsError={groupsError}
-              loading={workshopsLoading}
+              loading={dataLoading}
             />
           </div>
 

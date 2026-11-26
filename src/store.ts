@@ -1,4 +1,4 @@
-import type { Registration, Workshop, DrawResult, EmailConfirmation } from './types';
+import type { Registration, Workshop, DrawResult, EmailConfirmation, Activity } from './types';
 
 export interface RegistrationStats {
   total: number;
@@ -12,6 +12,7 @@ export interface RegistrationStats {
 interface StoreState {
   registrations: Registration[];
   workshops: Workshop[];
+  activities: Activity[];
   drawResults: Map<1 | 2, DrawResult>;
   emailOutbox: EmailConfirmation[];
   stats: RegistrationStats | null;
@@ -23,6 +24,7 @@ function createInitialState(): StoreState {
   return {
     registrations: [],
     workshops: [],
+    activities: [],
     drawResults: new Map(),
     emailOutbox: [],
     stats: null,
@@ -65,6 +67,11 @@ export function updateRegistration(id: string, updates: Partial<Registration>) {
 
 export function setWorkshops(workshops: Workshop[]) {
   state = { ...state, workshops };
+  notify();
+}
+
+export function setActivities(activities: Activity[]) {
+  state = { ...state, activities };
   notify();
 }
 

@@ -3,6 +3,7 @@ import {
   getState,
   subscribe,
   setWorkshops,
+  setActivities,
   addWorkshop,
   updateWorkshop,
   removeWorkshop,
@@ -123,6 +124,25 @@ export async function deleteWorkshop(id: string): Promise<void> {
 export async function refreshAdminActivities(groupId?: 1 | 2): Promise<Activity[]> {
   const url = groupId ? `/admin/activities?groupId=${groupId}` : '/admin/activities';
   return apiGet<Activity[]>(url, true);
+}
+
+/** Lista atividades públicas (para formulário de inscrição). Busca do backend se cache vazio. */
+export async function refreshPublicActivities(): Promise<void> {
+  if (getState().activities.length > 0) {
+    return;
+  }
+  const activities = await apiGet<Activity[]>('/activities');
+  setActivities(activities);
+}
+
+/** Retorna atividades do cache (síncrono). */
+export function listActivities(): Activity[] {
+  return getState().activities;
+}
+
+/** Retorna atividades de um grupo (cache). */
+export function listActivitiesByGroup(groupId: 1 | 2): Activity[] {
+  return listActivities().filter((a) => a.groupId === groupId);
 }
 
 /** Cria uma nova atividade no backend. */
