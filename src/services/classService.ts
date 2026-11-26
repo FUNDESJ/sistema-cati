@@ -63,11 +63,11 @@ export function subscribeToWorkshops(listener: () => void): () => void {
 // ---------- Leituras no servidor ----------
 
 /**
- * Turmas ativas do endpoint público. Busca apenas quando o cache está vazio
- * (a tela pública carrega uma vez por sessão do SPA).
+ * Turmas ativas do endpoint público.
+ * Se force=true, sempre busca do servidor; caso contrário, busca apenas se cache vazio.
  */
-export async function refreshPublicWorkshops(): Promise<void> {
-  if (getState().workshops.length > 0) {
+export async function refreshPublicWorkshops(force = false): Promise<void> {
+  if (!force && getState().workshops.length > 0) {
     return;
   }
   const workshops = await apiGet<Workshop[]>('/workshops');
@@ -126,9 +126,9 @@ export async function refreshAdminActivities(groupId?: 1 | 2): Promise<Activity[
   return apiGet<Activity[]>(url, true);
 }
 
-/** Lista atividades públicas (para formulário de inscrição). Busca do backend se cache vazio. */
-export async function refreshPublicActivities(): Promise<void> {
-  if (getState().activities.length > 0) {
+/** Lista atividades públicas (para formulário de inscrição). Busca do backend se cache vazio ou se force=true. */
+export async function refreshPublicActivities(force = false): Promise<void> {
+  if (!force && getState().activities.length > 0) {
     return;
   }
   const activities = await apiGet<Activity[]>('/activities');

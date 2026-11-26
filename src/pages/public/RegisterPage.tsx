@@ -17,7 +17,6 @@ import {
   refreshPublicActivities,
   listActivitiesByGroup,
 } from '../../services/classService';
-import { getState } from '../../store';
 import { createRegistration } from '../../services/registrationService';
 
 const registrationSchema = z.object({
@@ -167,12 +166,12 @@ export function RegisterPage() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, []);
 
-  // Carrega atividades e turmas da API quando o cache está vazio
+  // Carrega atividades e turmas da API sempre (force=true) para garantir dados atualizados
   useEffect(() => {
     let mounted = true;
     Promise.all([
-      getState().activities.length > 0 ? Promise.resolve() : refreshPublicActivities(),
-      getState().workshops.length > 0 ? Promise.resolve() : refreshPublicWorkshops(),
+      refreshPublicActivities(true),
+      refreshPublicWorkshops(true),
     ])
       .catch(() => undefined)
       .finally(() => {
