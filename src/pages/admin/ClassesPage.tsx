@@ -89,7 +89,7 @@ export function ClassesPage() {
 
   const filtered = workshops.filter((w) => {
     const matchesSearch = w.activityName.toLowerCase().includes(search.toLowerCase()) || w.professor.toLowerCase().includes(search.toLowerCase());
-    const matchesGroup = groupFilter === 'all' || w.groupId === groupFilter;
+    const matchesGroup = groupFilter === 'all' || w.groupId === Number(groupFilter);
     const matchesActivity = !activityFilter || w.activityId === activityFilter;
     const matchesStatus = statusFilter === 'all' || w.status === statusFilter;
     return matchesSearch && matchesGroup && matchesActivity && matchesStatus;

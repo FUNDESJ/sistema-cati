@@ -32,8 +32,9 @@ function mutationErrorMessage(error: unknown): string {
 }
 
 function matchesGroupFilter(registration: Registration, group: GroupFilter): boolean {
-  const hasG1 = registration.group1WorkshopId !== null;
-  const hasG2 = registration.group2WorkshopId !== null;
+  // Usar verificação truthy para aceitar tanto null quanto undefined
+  const hasG1 = !!registration.group1WorkshopId;
+  const hasG2 = !!registration.group2WorkshopId;
   switch (group) {
     case 'g1':
       return hasG1;
