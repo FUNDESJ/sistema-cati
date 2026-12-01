@@ -3,11 +3,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
-import { Info } from 'lucide-react';
+import { Info, AlertCircle } from 'lucide-react';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Button } from '../../components/ui/Button';
 import { ageAtReferenceDate, REFERENCE_DATE } from '../../domain/age';
+import { isRegistrationOpen, getRegistrationPeriodMessage } from '../../domain/registrationPeriod';
 import { isValidPhone, formatPhone } from '../../domain/phone';
 import { SAO_JOSE_NEIGHBORHOODS } from '../../data/neighborhoods';
 import { workshopLabel } from '../../data/workshops';
@@ -161,6 +162,10 @@ export function RegisterPage() {
   const [serviceError, setServiceError] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
 
+  // Verifica se o período de inscrição está aberto
+  const registrationOpen = isRegistrationOpen();
+  const periodMessage = getRegistrationPeriodMessage();
+
   // Scroll to top when component mounts (e.g., when navigating from home page)
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
@@ -270,7 +275,24 @@ export function RegisterPage() {
         <p className="mt-2 text-base text-[#3d3d3d]">Preencha seus dados e escolha as turmas desejadas.</p>
       </div>
 
+      {/* Bloqueio fora do período de inscrição */}
+      {!registrationOpen && (
+        <div className="mb-8 p-6 bg-[#fbf3e0] border border-[#e8d9b0] rounded-lg" role="alert">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-[#8a5a00] flex-shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="text-base font-semibold text-[#1a1a1a]">Inscrições indisponíveis no momento</p>
+              <p className="mt-1 text-sm text-[#595959]">{periodMessage}</p>
+              <p className="mt-2 text-sm text-[#595959]">
+                Período de inscrição: <strong>05/01/2027 a 10/01/2027</strong>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8" noValidate>
+        {!registrationOpen && <div className="hidden" aria-hidden="true" />}
         <fieldset className="space-y-5">
           <legend className="text-lg sm:text-xl font-semibold text-[#1a1a1a] mb-3 w-full">Dados Pessoais</legend>
 
@@ -430,6 +452,7 @@ export function RegisterPage() {
           </Button>
         </div>
       </form>
+        {!registrationOpen && <div />}
 
       <div className="mt-8 p-5 bg-[#fafafa] border border-[#d8d8d8] rounded-lg text-base text-[#3d3d3d] space-y-2.5">
         <p><strong>Data de referência para cálculo de idade:</strong> 05/02/2027</p>

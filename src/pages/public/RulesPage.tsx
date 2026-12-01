@@ -71,7 +71,7 @@ export function RulesPage() {
         </h2>
         <dl className="px-6 py-5 space-y-4">
           {[
-            ['Inscrições online', '05/01/2027 a 08/01/2027'],
+            ['Inscrições online', '05/01/2027 a 10/01/2027'],
             ['Divulgação do sorteio', '03/02/2027'],
             ['Divulgação dos resultados', 'A partir de 06/02/2027'],
           ].map(([dt, dd]) => (
