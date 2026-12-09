@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 
 export function HomePage() {
   const periodStart = '05/01/2027';
@@ -29,6 +29,15 @@ export function HomePage() {
           >
             Ver regras completas
           </Link>
+          <a
+            href="https://static.dom.sc.gov.br/?r=site/atoView&id=9016600"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 min-h-[48px] w-full sm:w-auto px-6 py-3 text-base font-semibold rounded-md border border-[#006F44] text-[#006F44] bg-white hover:bg-[#e8f3ee] transition-colors focus:outline-none focus:ring-2 focus:ring-[#006F44] focus:ring-offset-2 justify-center"
+          >
+            Edital Oficial
+            <ExternalLink className="h-5 w-5" aria-hidden="true" />
+          </a>
         </div>
       </section>
 
